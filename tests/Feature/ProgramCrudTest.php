@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Program;
 use Database\Seeders\ProgramSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProgramCrudTest extends TestCase
@@ -42,17 +44,21 @@ class ProgramCrudTest extends TestCase
      */
     public function test_can_store_new_program(): void
     {
+        Storage::fake('public');
+
         $data = [
             'nama' => 'French Riviera Yacht & Heli Charter',
-            'deskripsi' => 'Pengalaman berlayar mewah di sepanjang Cote d\'Azur dengan koki privat dan transfer helikopter Monaco.'
+            'deskripsi' => 'Pengalaman berlayar mewah di sepanjang Cote d\'Azur dengan koki privat dan transfer helikopter Monaco.',
+            'image' => UploadedFile::fake()->image('riviera.jpg', 800, 600),
         ];
 
         $response = $this->post('/programs', $data);
         $response->assertRedirect('/programs');
 
-        $this->assertDatabaseHas('programs', [
-            'nama' => 'French Riviera Yacht & Heli Charter'
-        ]);
+        $program = Program::where('nama', 'French Riviera Yacht & Heli Charter')->first();
+        $this->assertNotNull($program);
+        $this->assertNotNull($program->image);
+        Storage::disk('public')->assertExists($program->image);
     }
 
     /**

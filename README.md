@@ -14,6 +14,7 @@ Repositori resmi kolaborasi pengembangan platform **VIP Bespoke Travel & Luxury 
     - **Week 6 (Pertemuan 6):** Perancangan modul **Pemrograman Berorientasi Objek / OOP** (`BespokeConcierge.php`), landing page dinamis dan interaktif (**Black Gold Luxury**) (`latihan1.html`, `latihan1.php`) dengan hero banner full-width, kapsul pencarian melayang, 3 kartu showcase, dan modal VIP Portal terintegrasi.
 - **Bagas Dewantara (NIM: 202410370110441)**
   - **Fokus Kontribusi:**
+    - **Week 12 (Pertemuan 12):** Implementasi fitur **File Management Terintegrasi** pada modul Program Laravel (`programs`): penambahan kolom `image` nullable melalui migration (`add_image_to_programs_table`), pembaruan mass-assignment & accessor `image_url` di model `Program`, pembangunan form upload `multipart/form-data` (`index.blade.php`, `create.blade.php`, `edit.blade.php`) dan penyimpanan file ke disk `public` (`programs`) via `storage:link`, validasi ketat (`required|image|max:2048` pada create, `nullable|image|max:2048` pada update) beserta pesan error ramah pengguna, penayangan gambar dengan `asset('storage/' . $program->image)` pada halaman daftar, detail (`show.blade.php`), dan edit, pembersihan file saat update/hapus, serta 10 skenario automated feature testing (`ProgramFileManagementTest.php`).
     - **Week 11 (Pertemuan 11):** Implementasi autentikasi **JWT (JSON Web Token — HS256 / RFC 7519)** pada Laravel 10 (`JwtService`, `config/jwt.php`, `UserSeeder`), pembuatan endpoint **JWT Login API** (`POST /api/login`, `GET /api/me`) melalui `AuthController`, proteksi seluruh **RESTful Program API** (`/api/programs`) menggunakan **`JwtMiddleware`** (`jwt.auth`) dengan respon `401 Unauthorized` / `401 Token invalid`, penyusunan koleksi uji **Postman/Insomnia** (`postman/VIP-Bespoke-Travel-Week11-JWT.postman_collection.json`), serta 11 skenario automated feature testing (`JwtAuthTest.php`) dan integrasi autentikasi Bearer Token pada `ProgramApiTest.php`.
     - **Pertemuan 3 (Week 3):** Implementasi Client-Side DOM Selection & Manipulation (**Task 01 — Select & Change**), penanganan ragam user event interaktif (**Task 02 — Handle User Event**), dan penyusunan alur interaksi terpadu end-to-end (**Task 03 — Build One Complete Interaction**) pada modal booking demo dan modal request perjalanan.
     - **Pertemuan 4 (Week 4):** Implementasi konektivitas REST API asinkronus via Fetch API (**Task 01: Connect to API**), pengolahan data serialisasi JSON, dan penyajian data API secara dinamis (**Task 02: Display API Data**) dengan manajemen state lengkap (*Loading, Success, Error State*).
@@ -638,6 +639,131 @@ flowchart LR
 
 ---
 
+### 10. Pertemuan 12: File Management Terintegrasi pada Fitur Program (Week 12 oleh Bagas Dewantara)
+
+Pengembangan fitur **File Management terintegrasi** pada modul **Bespoke Programs** (`programs`) dalam satu alur utuh dari Task 01 hingga Task 04 tanpa memecah fitur menjadi contoh terpisah. Seluruh operasi CRUD lama (Web & REST API terproteksi JWT) tetap berjalan bersamaan dengan dukungan unggah, validasi, penyimpanan, pembaruan, penghapusan, dan penayangan file gambar program.
+
+```mermaid
+flowchart LR
+    F["FORM MULTIPART<br/>input name='image'"] --> V["VALIDASI CONTROLLER<br/>required|image|max:2048"]
+    V -->|Valid| ST["PUBLIC STORAGE<br/>store('programs', 'public')"]
+    V -->|Invalid| ER["PESAN VALIDASI<br/>Tampil di Form & Alert"]
+    ST --> DB[("MYSQL: programs.image<br/>Simpan Path Relatif")]
+    DB --> VW["BLADE VIEW & API<br/>asset('storage/' . $program->image)"]
+```
+
+#### Task 01 (Database): Add Image Field
+*Tujuan: Menambahkan kolom `image` pada tabel `programs` melalui migration Laravel dan mengizinkan penyimpanan path gambar melalui model Eloquent.*
+
+- **File Migration:** `database/migrations/2026_12_01_102008_add_image_to_programs_table.php`
+  ```php
+  Schema::table('programs', function (Blueprint $table) {
+      $table->string('image')->nullable()->after('deskripsi');
+  });
+  ```
+  Method `down()` menghapus kolom `image` dengan `$table->dropColumn('image')` agar rollback tetap bersih.
+- **Model `app/Models/Program.php`:**
+  - Menambahkan `'image'` ke dalam `protected $fillable` agar path file dapat disimpan melalui mass-assignment.
+  - Menambahkan accessor `image_url` (`protected $appends = ['image_url']`) yang mengembalikan `asset('storage/' . $this->image)` ketika path tersedia atau `null` jika belum ada gambar.
+- **Public Storage Symlink:**
+  - Menjalankan `php artisan storage:link` sehingga `public/storage` terhubung langsung ke `storage/app/public`.
+
+---
+
+#### Task 02 (Upload): Build File Upload
+*Tujuan: Membangun formulir upload `multipart/form-data` dengan input bernama `image`, menerima file di controller, menyimpannya ke Laravel storage, dan mereferensikan path-nya di database.*
+
+- **Formulir Upload (`enctype="multipart/form-data"`, `<input type="file" name="image">`):**
+  - Halaman tambah program: `resources/views/programs/create.blade.php`
+  - Modal tambah cepat pada halaman daftar: `resources/views/programs/index.blade.php`
+  - Halaman edit program (opsional mengganti gambar): `resources/views/programs/edit.blade.php`
+  - Setiap form dilengkapi pratinjau file instan di sisi klien beserta info nama dan ukuran file dalam KB.
+- **Pemrosesan di `app/Http/Controllers/ProgramController.php`:**
+  ```php
+  $file = $request->file('image');
+  $path = $file->store('programs', 'public');
+
+  $program = Program::create([
+      'nama' => $validated['nama'],
+      'deskripsi' => $validated['deskripsi'],
+      'image' => $path,
+  ]);
+  ```
+- **Sinkronisasi Storage pada Update & Delete (CRUD Lama Tetap Berjalan):**
+  - Pada `update()`: jika pengguna mengunggah gambar baru, file baru disimpan ke `programs` pada disk `public`, file lama dihapus lewat `Storage::disk('public')->delete($program->image)`, dan kolom `image` diperbarui. Jika input file dikosongkan, gambar lama tetap dipertahankan.
+  - Pada `destroy()`: sebelum record dihapus dari database, file gambar yang terhubung ikut dihapus dari disk `public` agar tidak meninggalkan file yatim di storage.
+
+---
+
+#### Task 03 (Validation): Add File Validation
+*Tujuan: Menolak request tanpa file, file selain gambar, dan file berukuran lebih dari 2048 KB, lalu menampilkan pesan validasi yang mudah dipahami pengguna.*
+
+- **Aturan Validasi di `ProgramController::store()`:**
+  ```php
+  $request->validate([
+      'nama' => 'required|string|max:100',
+      'deskripsi' => 'required|string',
+      'image' => 'required|image|max:2048',
+  ], [
+      'nama.required' => 'Nama program wajib diisi.',
+      'nama.max' => 'Nama program maksimal 100 karakter.',
+      'deskripsi.required' => 'Deskripsi program wajib diisi.',
+      'image.required' => 'Gambar program wajib diunggah.',
+      'image.image' => 'File yang diunggah harus berupa gambar (JPG, PNG, WEBP, atau GIF).',
+      'image.max' => 'Ukuran file gambar maksimal 2048 KB (2 MB).',
+  ]);
+  ```
+- **Kompatibilitas CRUD & API Lama:**
+  - Form Web (`POST /programs`) dan API multipart (`POST /api/programs` dengan `multipart/form-data`) wajib menyertakan file gambar valid (`required|image|max:2048`).
+  - Pemanggilan API JSON murni dari Week 10 dan Week 11 (`Content-Type: application/json`) tetap didukung dengan aturan `nullable|image|max:2048`.
+  - Halaman Edit (`PUT /programs/{id}`) memakai `nullable|image|max:2048` sehingga pembaruan teks tanpa ganti gambar tetap berjalan normal, namun file bukan gambar atau > 2048 KB tetap ditolak.
+- **Penampilan Pesan Error di UI:**
+  - Error ditampilkan tepat di bawah field input (`@error('image')`) serta pada kotak ringkasan alert di layout utama (`resources/views/layouts/app.blade.php`). Jika submit dilakukan melalui modal di halaman index dan validasi gagal, modal otomatis terbuka kembali dengan pesan error yang relevan.
+
+---
+
+#### Task 04 (Display): Display Uploaded Image
+*Tujuan: Mengambil path dari database dan menampilkan gambar pada halaman program menggunakan URL publik Laravel storage.*
+
+- **Implementasi Rendering Blade:**
+  ```blade
+  <img src="{{ asset('storage/' . $program->image) }}" alt="{{ $program->nama }}">
+  ```
+- **Halaman yang Menampilkan Gambar:**
+  - **Daftar Program (`resources/views/programs/index.blade.php`):** Menampilkan thumbnail gambar pada setiap baris tabel (desktop) dan kartu responsif (mobile), disertai path relatif tersimpan. Data lama tanpa gambar menampilkan penanda jujur `Belum ada gambar`.
+  - **Detail Program (`resources/views/programs/show.blade.php`):** Menampilkan gambar ukuran penuh (`aspect-video`), deskripsi lengkap, nilai kolom `programs.image`, serta tautan URL publik `asset('storage/' . $program->image)`.
+  - **Edit Program (`resources/views/programs/edit.blade.php`):** Menampilkan pratinjau gambar saat ini sebelum pengguna memilih gambar pengganti.
+
+---
+
+#### Pengujian Otomatis (PHPUnit) & Verifikasi End-to-End (Week 12 oleh Bagas Dewantara)
+- **File Pengujian Baru:** `tests/Feature/ProgramFileManagementTest.php` (**10 Passed**)
+  1. `test_task_01_programs_table_has_nullable_image_column_and_fillable_model`
+  2. `test_task_02_web_upload_stores_image_in_public_storage_and_saves_path`
+  3. `test_task_03_rejects_request_without_image_file`
+  4. `test_task_03_rejects_non_image_file_upload`
+  5. `test_task_03_rejects_image_larger_than_2048_kb`
+  6. `test_task_04_displays_uploaded_image_on_index_and_detail_pages`
+  7. `test_update_without_new_image_preserves_existing_image`
+  8. `test_update_with_new_image_replaces_old_file_in_storage`
+  9. `test_delete_program_removes_stored_image_file`
+  10. `test_api_multipart_upload_with_jwt_stores_and_validates_image`
+- **Pembaruan Pengujian CRUD:** `tests/Feature/ProgramCrudTest.php` diperbarui agar `test_can_store_new_program` memverifikasi upload gambar dan keberadaan file di disk `public`.
+- **Hasil Keseluruhan Test Suite (`php artisan test`):** **39 Passed (193 Assertions)**.
+- **Verifikasi Live HTTP (`http://127.0.0.1:8000`):** Diuji langsung terhadap database MySQL `vip_bespoke` dari `GET /programs/create`, penolakan submit tanpa file, upload gambar nyata (`santorini-caldera-sunset.jpg`), pembacaan file publik `GET /storage/programs/...` (HTTP 200 `image/jpeg`), tampilan di index/detail/edit, hingga penghapusan data beserta file storage (HTTP 404 setelah dihapus).
+
+#### Completion Checklist (Week 12 oleh Bagas Dewantara)
+- [x] Migration `image` tersedia (`2026_12_01_102008_add_image_to_programs_table.php`)
+- [x] Form menerima input file (`enctype="multipart/form-data"`, `name="image"`)
+- [x] File divalidasi (`required|image|max:2048` + pesan error jelas)
+- [x] File tersimpan di storage (`storage/app/public/programs`, symlink `public/storage`)
+- [x] Path tersimpan di database (`programs.image`)
+- [x] Image tampil di halaman (`index.blade.php`, `show.blade.php`, `edit.blade.php`)
+- [x] CRUD lama tetap berjalan (Web CRUD, detail, edit, hapus, serta REST API JWT)
+- [ ] Commit dan push dilakukan (menunggu eksekusi git commit & push oleh pengembang)
+
+---
+
 ## 📂 Struktur Direktori Proyek
 
 ```plaintext
@@ -651,26 +777,29 @@ VIP-BESPOKE-TRAVEL/
 │   └── Services/             # [Week 11 - Bagas] JwtService.php & JwtException.php (HS256)
 ├── bootstrap/                # [Laravel] Inisialisasi framework & cache
 ├── config/                   # [Laravel] Konfigurasi database, app, session, jwt.php [Week 11]
-├── database/                 # [Week 9 & 11 - Laravel] Database Migrations & Seeders
-│   ├── migrations/           # File migrasi (create_users_table.php, create_programs_table.php)
+├── database/                 # [Week 9, 11, & 12 - Laravel] Database Migrations & Seeders
+│   ├── migrations/           # File migrasi (create_users_table, create_programs_table, add_image_to_programs_table [Week 12])
 │   └── seeders/              # Seeder data (UserSeeder.php [Week 11], ProgramSeeder.php)
 ├── postman/                  # [Week 11 - Bagas] Koleksi uji Postman/Insomnia JWT Auth
 │   └── VIP-Bespoke-Travel-Week11-JWT.postman_collection.json
-├── resources/                # [Week 9 - Laravel] Blade Template Views
+├── resources/                # [Week 9 & 12 - Laravel] Blade Template Views
 │   └── views/
-│       ├── layouts/app.blade.php      # Layout dasar, navbar, & flash message
+│       ├── layouts/app.blade.php      # Layout dasar, navbar responsif, & flash message
 │       └── programs/
-│           ├── index.blade.php        # Tampilan tabel VIP Bespoke Programs + Modal Quick Add
-│           ├── create.blade.php       # Form tambah program mandiri
-│           └── edit.blade.php         # Form edit program terisi data eksisting
+│           ├── index.blade.php        # Daftar program + gambar + Modal Quick Add multipart
+│           ├── create.blade.php       # Form tambah program + upload gambar & validasi
+│           ├── edit.blade.php         # Form edit program + pratinjau & ganti gambar
+│           └── show.blade.php         # [Week 12 - Bagas] Halaman detail program & tampilan gambar penuh
 ├── routes/                   # [Week 9, 10, & 11] Definisi Routing Web & API
 │   ├── web.php               # Resource routes CRUD programs & endpoint uji-eloquent
 │   └── api.php               # JWT Login (/api/login) & Protected Program API (/api/programs)
-├── tests/                    # [Week 9, 10, & 11] Pengujian Otomatis Feature Tests
+├── storage/app/public/       # [Week 12 - Bagas] Lokasi penyimpanan file upload (programs/)
+├── tests/                    # [Week 9 - 12] Pengujian Otomatis Feature Tests
 │   └── Feature/
-│       ├── ProgramCrudTest.php        # Automated testing 6 skenario Web CRUD
-│       ├── ProgramApiTest.php         # Automated testing 10 skenario RESTful API (JWT Protected)
-│       └── JwtAuthTest.php            # [Week 11 - Bagas] 11 skenario JWT Login & Middleware Auth
+│       ├── ProgramCrudTest.php            # Automated testing 6 skenario Web CRUD + upload gambar
+│       ├── ProgramApiTest.php             # Automated testing 10 skenario RESTful API (JWT Protected)
+│       ├── JwtAuthTest.php                # [Week 11 - Bagas] 11 skenario JWT Login & Middleware Auth
+│       └── ProgramFileManagementTest.php  # [Week 12 - Bagas] 10 skenario File Management (Task 01-04)
 ├── artisan                   # [Laravel] CLI Tool Runner
 ├── assets/                   # [Assets] Foto & Media Resolusi Tinggi Lokal
 │   └── images/               # Koleksi foto koper pesisir, Santorini, Alpen, dan referensi
@@ -759,42 +888,47 @@ Untuk menjalankan backend Express.js dan antarmuka Client-Side Rendering yang di
 
 ---
 
-### 4. Menjalankan Aplikasi Laravel, CRUD Program, & JWT API (Week 9 - 11) ⭐
-Untuk menjalankan aplikasi Laravel (CRUD Program Management oleh **Zaidaan Diandra** serta JWT Authentication & Protected Program API Week 11 oleh **Bagas Dewantara**):
+### 4. Menjalankan Aplikasi Laravel, CRUD Program, JWT API, & File Management (Week 9 - 12) ⭐
+Untuk menjalankan aplikasi Laravel (CRUD Program Management oleh **Zaidaan Diandra** serta JWT Authentication Week 11 & File Management Week 12 oleh **Bagas Dewantara**):
 
 1. **Pastikan MySQL berjalan (via Laragon / XAMPP) & `.env` terkonfigurasi (lihat `.env.example`):**
    - Database: `vip_bespoke` (port 3306, user `root`, password kosong / default Laragon).
    - Pastikan `APP_KEY` dan `JWT_SECRET` sudah terisi di `.env`.
-2. **Jalankan Migration & Seeder (menjalankan `UserSeeder` & `ProgramSeeder`):**
+2. **Jalankan Migration, Seeder, dan Storage Link (untuk akses gambar publik Week 12):**
    ```bash
    php artisan migrate
    php artisan db:seed
+   php artisan storage:link
    ```
 3. **Jalankan Server Laravel Artisan:**
    ```bash
    php artisan serve
    ```
 4. **Akses melalui browser & API Client (Postman / Insomnia):**
-   - 🌟 **Bespoke Programs Ledger (CRUD Week 9 & 10):** [http://localhost:8000/programs](http://localhost:8000/programs) atau [http://localhost:8000](http://localhost:8000)
-   - ➕ **Form Tambah Program:** [http://localhost:8000/programs/create](http://localhost:8000/programs/create)
+   - 🌟 **Bespoke Programs Ledger (CRUD + Gambar Week 12):** [http://localhost:8000/programs](http://localhost:8000/programs) atau [http://localhost:8000](http://localhost:8000)
+   - ➕ **Form Tambah Program + Upload Gambar:** [http://localhost:8000/programs/create](http://localhost:8000/programs/create)
+   - 🖼️ **Halaman Detail Program & Gambar:** `http://localhost:8000/programs/{id}`
    - 🔐 **JWT Login Endpoint (Week 11 Task 01):** `POST http://localhost:8000/api/login`
-   - 📡 **Protected Program API (Week 10 & 11 Task 02):** [http://localhost:8000/api/programs](http://localhost:8000/api/programs) *(Wajib header `Authorization: Bearer <token>`)*
+   - 📡 **Protected Program API (Week 10, 11, & 12):** [http://localhost:8000/api/programs](http://localhost:8000/api/programs) *(Wajib header `Authorization: Bearer <token>`)*
    - 👤 **Authenticated Profile (Week 11):** `GET http://localhost:8000/api/me` *(Wajib Bearer Token)*
    - 📡 **Endpoint Uji Eloquent JSON:** [http://localhost:8000/uji-eloquent](http://localhost:8000/uji-eloquent)
    - 🏛️ **Dashboard Sovereign Reserve (Week 7 MVC):** [http://localhost:8000/dashboard](http://localhost:8000/dashboard)
    - 💎 **Landing Page VIP (Preserved Week 6):** [http://localhost:8000/landing](http://localhost:8000/landing)
 5. **Menjalankan Pengujian Otomatis (Automated Testing PHPUnit):**
    ```bash
+   # Pengujian File Management Week 12 (10 tests)
+   php artisan test tests/Feature/ProgramFileManagementTest.php
+
    # Pengujian JWT Login & Protected API Middleware Week 11 (11 tests, 62 assertions)
    php artisan test tests/Feature/JwtAuthTest.php
 
    # Pengujian RESTful Program API terproteksi JWT (10 tests, 56 assertions)
    php artisan test tests/Feature/ProgramApiTest.php
 
-   # Pengujian Web CRUD (6 tests)
+   # Pengujian Web CRUD + Upload Gambar (6 tests)
    php artisan test tests/Feature/ProgramCrudTest.php
 
-   # Jalankan seluruh test suite (29 tests, 137 assertions)
+   # Jalankan seluruh test suite (39 tests, 193 assertions)
    php artisan test
    ```
 

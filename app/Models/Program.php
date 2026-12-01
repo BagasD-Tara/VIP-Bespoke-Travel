@@ -12,5 +12,19 @@ class Program extends Model
     protected $fillable = [
         'nama',
         'deskripsi',
+        'image',
     ];
+
+    protected $appends = [
+        'image_url',
+    ];
+
+    public function getImageUrlAttribute(): ?string
+    {
+        if (!$this->image) {
+            return null;
+        }
+
+        return asset('storage/' . $this->image);
+    }
 }

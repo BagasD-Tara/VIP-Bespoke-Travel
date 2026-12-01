@@ -4,13 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Program;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class ProgramController extends Controller
 {
-    /**
-     * READ: Menampilkan daftar semua program ekspedisi
-     * Mendukung Web View dan RESTful API (JSON).
-     */
     public function index(Request $request)
     {
         $programs = Program::orderBy('id', 'asc')->get();
@@ -27,32 +24,40 @@ class ProgramController extends Controller
         return view('programs.index', compact('programs'));
     }
 
-    /**
-     * FORM CREATE: Menampilkan halaman formulir inisiasi program
-     */
     public function create()
     {
         return view('programs.create');
     }
 
-    /**
-     * CREATE: Menyimpan program baru ke database dengan validasi
-     * Validasi: nama (required, max:100), deskripsi (required)
-     */
     public function store(Request $request)
     {
+        // Keep raw JSON API callers from Week 10-11 compatible while enforcing image upload on web and multipart forms.
+        $isJsonApiRequest = $request->is('api/*') && $request->isJson();
+        $imageRule = $isJsonApiRequest ? 'nullable|image|max:2048' : 'required|image|max:2048';
+
         $validated = $request->validate([
             'nama' => 'required|string|max:100',
             'deskripsi' => 'required|string',
+            'image' => $imageRule,
         ], [
             'nama.required' => 'Nama program wajib diisi.',
             'nama.max' => 'Nama program maksimal 100 karakter.',
             'deskripsi.required' => 'Deskripsi program wajib diisi.',
+            'image.required' => 'Gambar program wajib diunggah.',
+            'image.image' => 'File yang diunggah harus berupa gambar (JPG, PNG, WEBP, atau GIF).',
+            'image.max' => 'Ukuran file gambar maksimal 2048 KB (2 MB).',
         ]);
 
+        $path = null;
+        if ($request->hasFile('image')) {
+            $file = $request->file('image');
+            $path = $file->store('programs', 'public');
+        }
+
         $program = Program::create([
-            'nama' => $request->nama,
-            'deskripsi' => $request->deskripsi,
+            'nama' => $validated['nama'],
+            'deskripsi' => $validated['deskripsi'],
+            'image' => $path,
         ]);
 
         if ($request->wantsJson() || $request->is('api/*')) {
@@ -63,12 +68,9 @@ class ProgramController extends Controller
             ], 201);
         }
 
-        return redirect()->route('programs.index')->with('success', 'Program ekspedisi baru berhasil disimpan ke database!');
+        return redirect()->route('programs.index')->with('success', 'Program ekspedisi baru dan gambar berhasil disimpan.');
     }
 
-    /**
-     * READ DETAIL: Mengambil data satu program berdasarkan ID
-     */
     public function show(Request $request, string $id)
     {
         $program = Program::find($id);
@@ -94,19 +96,12 @@ class ProgramController extends Controller
         return view('programs.show', compact('program'));
     }
 
-    /**
-     * FORM EDIT: Menampilkan formulir edit program terisi data eksisting
-     */
     public function edit(string $id)
     {
         $program = Program::findOrFail($id);
         return view('programs.edit', compact('program'));
     }
 
-    /**
-     * UPDATE: Memperbarui data program di database dengan validasi
-     * Validasi: nama (required, max:100), deskripsi (required)
-     */
     public function update(Request $request, string $id)
     {
         $program = Program::find($id);
@@ -124,31 +119,44 @@ class ProgramController extends Controller
         $validated = $request->validate([
             'nama' => 'required|string|max:100',
             'deskripsi' => 'required|string',
+            'image' => 'nullable|image|max:2048',
         ], [
             'nama.required' => 'Nama program wajib diisi.',
             'nama.max' => 'Nama program maksimal 100 karakter.',
             'deskripsi.required' => 'Deskripsi program wajib diisi.',
+            'image.image' => 'File yang diunggah harus berupa gambar (JPG, PNG, WEBP, atau GIF).',
+            'image.max' => 'Ukuran file gambar maksimal 2048 KB (2 MB).',
         ]);
 
-        $program->update([
-            'nama' => $request->nama,
-            'deskripsi' => $request->deskripsi,
-        ]);
+        $data = [
+            'nama' => $validated['nama'],
+            'deskripsi' => $validated['deskripsi'],
+        ];
+
+        if ($request->hasFile('image')) {
+            $file = $request->file('image');
+            $newPath = $file->store('programs', 'public');
+
+            if ($program->image && Storage::disk('public')->exists($program->image)) {
+                Storage::disk('public')->delete($program->image);
+            }
+
+            $data['image'] = $newPath;
+        }
+
+        $program->update($data);
 
         if ($request->wantsJson() || $request->is('api/*')) {
             return response()->json([
                 'status' => 'success',
                 'message' => 'Data program ekspedisi berhasil diperbarui.',
-                'data' => $program
+                'data' => $program->fresh()
             ], 200);
         }
 
-        return redirect()->route('programs.index')->with('success', 'Data program ekspedisi berhasil diperbarui!');
+        return redirect()->route('programs.index')->with('success', 'Data program ekspedisi berhasil diperbarui.');
     }
 
-    /**
-     * DELETE: Menghapus program dari database secara permanen
-     */
     public function destroy(Request $request, string $id)
     {
         $program = Program::find($id);
@@ -163,6 +171,10 @@ class ProgramController extends Controller
             abort(404, 'Program ekspedisi tidak ditemukan.');
         }
 
+        if ($program->image && Storage::disk('public')->exists($program->image)) {
+            Storage::disk('public')->delete($program->image);
+        }
+
         $program->delete();
 
         if ($request->wantsJson() || $request->is('api/*')) {
@@ -172,6 +184,6 @@ class ProgramController extends Controller
             ], 200);
         }
 
-        return redirect()->route('programs.index')->with('success', "Program ekspedisi '{$program->nama}' berhasil dihapus dari database!");
+        return redirect()->route('programs.index')->with('success', "Program ekspedisi '{$program->nama}' berhasil dihapus dari database.");
     }
 }

@@ -1,320 +1,408 @@
 @extends('layouts.app')
 
-@section('title', 'Bespoke Programs Ledger — VIP Bespoke Travel')
+@section('title', 'Bespoke Programs Ledger | VIP Bespoke Travel')
 
 @section('content')
+@php
+  $totalPrograms = $programs->count();
+  $withImagesCount = $programs->filter(fn ($p) => !empty($p->image))->count();
+@endphp
+
 <div class="space-y-8">
 
-  <!-- TOP HEADER & METRIC SUMMARY -->
-  <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-outline-variant/30">
-    <div>
-      <div class="flex items-center gap-2 mb-2">
-        <span class="inline-block w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_#f2ca50]"></span>
-        <span class="text-xs uppercase tracking-[0.2em] text-primary font-semibold">Concierge Expedition Catalog &bull; Week 10</span>
-      </div>
+  <section class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-outline-variant/30">
+    <div class="space-y-2">
       <h1 class="font-serif-luxury text-3xl sm:text-4xl text-on-surface font-normal tracking-wide">
         Curated Bespoke Programs
       </h1>
-      <p class="text-sm text-on-surface-variant max-w-2xl mt-1.5 leading-relaxed">
-        Direktori program ekspedisi privat yang dikelola secara dinamis melalui arsitektur <strong>Laravel Controller</strong>, <strong>Request & Validation (max:100)</strong>, serta <strong>RESTful Program API</strong> terhubung ke database <strong>MySQL</strong>.
+      <p class="text-sm text-on-surface-variant max-w-2xl leading-relaxed">
+        Katalog program ekspedisi privat VIP Bespoke Travel dengan manajemen file gambar terintegrasi: unggah gambar program, validasi format & ukuran (maks. 2048 KB), penyimpanan di Laravel public storage, serta penayangan langsung dari path database.
       </p>
     </div>
 
-    <!-- Actions -->
-    <div class="flex items-center gap-3 flex-shrink-0">
-      <a href="#api-section" class="px-4 py-3 rounded-full text-xs font-bold uppercase tracking-wider text-primary bg-primary/10 hover:bg-primary/20 border border-primary/30 transition-all">
-        REST API Docs &darr;
+    <div class="flex flex-wrap items-center gap-3 flex-shrink-0">
+      <a href="#api-section" class="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-lg text-xs font-semibold tracking-wide text-on-surface-variant bg-surface-container hover:bg-surface-high border border-outline-variant/40 transition-colors">
+        REST API Explorer
       </a>
-      <a href="{{ route('programs.create') }}" 
-         onclick="event.preventDefault(); openCreateModal();"
-         class="inline-flex items-center gap-2 px-5 py-3 rounded-full text-xs font-bold uppercase tracking-wider text-black bg-gradient-to-r from-primary to-primary-container hover:from-amber-400 hover:to-primary shadow-[0_0_20px_rgba(242,202,80,0.25)] hover:shadow-[0_0_30px_rgba(242,202,80,0.4)] transition-all duration-300">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <a href="{{ route('programs.create') }}"
+         class="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-lg text-xs font-semibold tracking-wide text-primary bg-primary/10 hover:bg-primary/20 border border-primary/35 transition-colors">
+        Form Halaman Penuh
+      </a>
+      <button
+        type="button"
+        onclick="openCreateModal()"
+        class="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-lg text-xs font-bold tracking-wide text-black bg-primary hover:bg-primary-container transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
         </svg>
-        <span>+ Inisiasi Program Baru</span>
-      </a>
+        <span>Tambah Program Baru</span>
+      </button>
     </div>
-  </div>
+  </section>
 
-  <!-- STATS TILES -->
-  <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
-    <div class="p-5 rounded-2xl bg-surface-container/60 border border-outline-variant/30 backdrop-blur-md">
-      <span class="text-[11px] uppercase tracking-widest text-outline font-semibold">Total Programs</span>
+  <section aria-label="Ringkasan katalog dan file storage" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="p-5 rounded-xl bg-surface-container border border-outline-variant/30">
+      <span class="text-xs font-medium text-outline">Total Program</span>
       <div class="font-serif-luxury text-3xl text-primary font-medium mt-1">
-        {{ str_pad($programs->count(), 2, '0', STR_PAD_LEFT) }} <span class="text-xs font-sans text-on-surface-variant uppercase tracking-wider">Ekspedisi</span>
+        {{ str_pad($totalPrograms, 2, '0', STR_PAD_LEFT) }}
+        <span class="text-xs font-sans text-on-surface-variant font-normal">program aktif</span>
       </div>
     </div>
-    <div class="p-5 rounded-2xl bg-surface-container/60 border border-outline-variant/30 backdrop-blur-md">
-      <span class="text-[11px] uppercase tracking-widest text-outline font-semibold">Controller Architecture</span>
-      <div class="font-serif-luxury text-xl text-on-surface font-medium mt-1">
-        ProgramController <span class="text-xs font-sans text-emerald-400">&bull; Task 01</span>
-      </div>
-    </div>
-    <div class="p-5 rounded-2xl bg-surface-container/60 border border-outline-variant/30 backdrop-blur-md">
-      <span class="text-[11px] uppercase tracking-widest text-outline font-semibold">Input Validation</span>
-      <div class="font-serif-luxury text-xl text-on-surface font-medium mt-1">
-        required|max:100 <span class="text-xs font-sans text-primary">&bull; Task 02</span>
-      </div>
-    </div>
-    <div class="p-5 rounded-2xl bg-surface-container/60 border border-outline-variant/30 backdrop-blur-md">
-      <span class="text-[11px] uppercase tracking-widest text-outline font-semibold">RESTful API Status</span>
-      <div class="font-serif-luxury text-xl text-on-surface font-medium mt-1">
-        /api/programs <span class="text-xs font-sans text-sky-400">&bull; Task 03</span>
-      </div>
-    </div>
-  </div>
 
-  <!-- MAIN TABLE CARD (TASK 01 - READ) -->
-  <div class="bg-surface rounded-2xl border border-outline-variant/30 shadow-[0_10px_40px_rgba(0,0,0,0.5)] overflow-hidden">
-    <div class="px-6 py-5 border-b border-outline-variant/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-surface-low/80">
-      <div class="flex items-center gap-3">
-        <span class="font-serif-luxury text-lg text-primary font-medium tracking-wide">Registry Program Ekspedisi</span>
-        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20">
-          Database Driven
-        </span>
+    <div class="p-5 rounded-xl bg-surface-container border border-outline-variant/30">
+      <span class="text-xs font-medium text-outline">Program Bergambar</span>
+      <div class="font-serif-luxury text-3xl text-on-surface font-medium mt-1">
+        {{ str_pad($withImagesCount, 2, '0', STR_PAD_LEFT) }}
+        <span class="text-xs font-sans text-on-surface-variant font-normal">dari {{ $totalPrograms }}</span>
+      </div>
+    </div>
+
+    <div class="p-5 rounded-xl bg-surface-container border border-outline-variant/30">
+      <span class="text-xs font-medium text-outline">Aturan Validasi File</span>
+      <div class="font-mono text-sm text-primary font-semibold mt-2">
+        required|image|max:2048
+      </div>
+      <p class="text-xs text-outline mt-1">Gambar maksimal 2048 KB</p>
+    </div>
+
+    <div class="p-5 rounded-xl bg-surface-container border border-outline-variant/30">
+      <span class="text-xs font-medium text-outline">Lokasi Storage Publik</span>
+      <div class="font-mono text-sm text-on-surface font-semibold mt-2">
+        storage/app/public/programs
+      </div>
+      <p class="text-xs text-outline mt-1">Akses via <code class="text-primary">asset('storage/...')</code></p>
+    </div>
+  </section>
+
+  <section aria-label="Daftar program ekspedisi" class="bg-surface rounded-2xl border border-outline-variant/30 overflow-hidden">
+    <div class="px-5 sm:px-6 py-4 border-b border-outline-variant/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-surface-low">
+      <div>
+        <h2 class="font-serif-luxury text-xl text-primary font-medium tracking-wide">Registry Program Ekspedisi</h2>
+        <p class="text-xs text-outline mt-0.5">Menampilkan data program dan visual gambar yang direferensikan dari kolom <code class="text-on-surface-variant font-mono">programs.image</code>.</p>
       </div>
       <span class="text-xs text-outline font-mono">
-        SELECT * FROM `programs` ORDER BY `id` ASC
+        {{ $totalPrograms }} entri di database
       </span>
     </div>
 
-    <div class="overflow-x-auto">
-      <table class="w-full text-left border-collapse text-sm">
-        <thead>
-          <tr class="bg-surface-container/40 border-b border-outline-variant/30 text-[11px] font-bold text-outline uppercase tracking-widest">
-            <th class="py-4 px-5 w-16 text-center">No</th>
-            <th class="py-4 px-6 w-1/3">Nama Program Ekspedisi</th>
-            <th class="py-4 px-6">Deskripsi Layanan Concierge</th>
-            <th class="py-4 px-6 w-48 text-center">Protokol Aksi</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-outline-variant/20">
-          @forelse($programs as $index => $program)
-            <tr class="hover:bg-surface-high/40 transition-colors group">
-              <!-- Index / No -->
-              <td class="py-5 px-5 text-center font-mono text-xs text-primary/80 font-bold">
-                {{ str_pad($index + 1, 2, '0', STR_PAD_LEFT) }}
-              </td>
-
-              <!-- Nama Program -->
-              <td class="py-5 px-6">
-                <div class="flex items-baseline gap-2">
-                  <span class="inline-block w-1.5 h-1.5 rounded-full bg-primary/60 group-hover:bg-primary transition-colors flex-shrink-0"></span>
-                  <span class="font-serif-luxury text-base text-on-surface font-medium tracking-wide group-hover:text-primary transition-colors">
-                    {{ $program->nama }}
-                  </span>
-                </div>
-                <span class="text-[10px] font-mono text-outline/80 ml-3.5">
-                  ID: #{{ $program->id }} &bull; {{ $program->created_at ? $program->created_at->format('d M Y') : 'Active' }}
-                </span>
-              </td>
-
-              <!-- Deskripsi Program -->
-              <td class="py-5 px-6 text-on-surface-variant text-xs leading-relaxed font-sans">
-                {{ $program->deskripsi }}
-              </td>
-
-              <!-- Aksi (Edit & Hapus) -->
-              <td class="py-5 px-6 text-center">
-                <div class="flex items-center justify-center gap-2">
-                  <!-- Tombol Edit -->
-                  <a href="{{ route('programs.edit', $program->id) }}" 
-                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-primary hover:text-black bg-primary/10 hover:bg-primary border border-primary/30 transition-all duration-200"
-                     title="Edit Data Program Ekspedisi">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
-                    </svg>
-                    <span>Edit</span>
-                  </a>
-
-                  <!-- Tombol Hapus -->
-                  <form action="{{ route('programs.destroy', $program->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan dan menghapus program ini: \'{{ $program->nama }}\'?');">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" 
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-400 hover:text-white bg-red-950/30 hover:bg-red-800 border border-red-900/50 transition-all duration-200"
-                            title="Hapus Program Ekspedisi">
-                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                      </svg>
-                      <span>Hapus</span>
-                    </button>
-                  </form>
-                </div>
-              </td>
-            </tr>
-          @empty
-            <tr>
-              <td colspan="4" class="py-16 text-center text-outline">
-                <div class="flex flex-col items-center justify-center">
-                  <div class="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center text-primary/40 mb-3 border border-outline-variant/30">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                  </div>
-                  <p class="font-serif-luxury text-lg text-on-surface">Belum ada dossier program ekspedisi di database.</p>
-                  <p class="text-xs text-outline mt-1 font-sans">Klik tombol "+ Inisiasi Program Baru" di atas untuk menambahkan program perdana.</p>
-                </div>
-              </td>
-            </tr>
-          @endforelse
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- RESTFUL API DOCUMENTATION & LIVE TESTER (TASK 03) -->
-  <div id="api-section" class="bg-surface rounded-2xl border border-outline-variant/30 shadow-[0_10px_40px_rgba(0,0,0,0.5)] overflow-hidden">
-    <div class="px-6 py-5 border-b border-outline-variant/20 bg-surface-low/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
-        <div>
-          <h2 class="font-serif-luxury text-xl text-on-surface font-medium">RESTful Program API Explorer (Task 03)</h2>
-          <p class="text-xs text-outline">Endpoint REST API resmi terdaftar pada <code class="text-primary font-mono">routes/api.php</code></p>
+    @if($programs->isEmpty())
+      <div class="py-16 px-6 text-center">
+        <p class="font-serif-luxury text-xl text-on-surface">Belum ada dossier program ekspedisi di database.</p>
+        <p class="text-xs text-outline mt-1.5 max-w-md mx-auto">
+          Tambahkan program pertama lengkap dengan gambar visualnya agar tampil di katalog.
+        </p>
+        <div class="mt-5">
+          <a href="{{ route('programs.create') }}" class="inline-flex items-center px-5 py-2.5 min-h-[44px] rounded-lg text-xs font-bold text-black bg-primary hover:bg-primary-container transition-colors">
+            Tambah Program Pertama
+          </a>
         </div>
       </div>
-      <button 
-        type="button" 
+    @else
+      <!-- Mobile card layout -->
+      <div class="md:hidden divide-y divide-outline-variant/20">
+        @foreach($programs as $index => $program)
+          <article class="p-5 space-y-4">
+            <div class="flex items-start gap-4">
+              <a href="{{ route('programs.show', $program->id) }}" class="flex-shrink-0 block rounded-lg overflow-hidden border border-outline-variant/40 bg-surface-container w-24 h-20">
+                @if($program->image)
+                  <img
+                    src="{{ asset('storage/' . $program->image) }}"
+                    alt="{{ $program->nama }}"
+                    width="96"
+                    height="80"
+                    class="w-full h-full object-cover">
+                @else
+                  <div class="w-full h-full flex items-center justify-center text-[11px] text-outline text-center px-2">
+                    Belum ada gambar
+                  </div>
+                @endif
+              </a>
+
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-mono text-primary">
+                  #{{ str_pad($index + 1, 2, '0', STR_PAD_LEFT) }} &bull; ID {{ $program->id }}
+                </div>
+                <a href="{{ route('programs.show', $program->id) }}" class="font-serif-luxury text-lg text-on-surface hover:text-primary transition-colors block leading-snug mt-0.5">
+                  {{ $program->nama }}
+                </a>
+                @if($program->image)
+                  <p class="text-[11px] font-mono text-outline truncate mt-1" title="{{ $program->image }}">{{ $program->image }}</p>
+                @endif
+              </div>
+            </div>
+
+            <p class="text-xs text-on-surface-variant leading-relaxed">
+              {{ $program->deskripsi }}
+            </p>
+
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <a href="{{ route('programs.show', $program->id) }}" class="inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] rounded-lg text-xs font-semibold text-on-surface bg-surface-container hover:bg-surface-high border border-outline-variant/40 transition-colors">
+                Detail
+              </a>
+              <a href="{{ route('programs.edit', $program->id) }}" class="inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] rounded-lg text-xs font-semibold text-primary bg-primary/10 hover:bg-primary hover:text-black border border-primary/35 transition-colors">
+                Edit
+              </a>
+              <form action="{{ route('programs.destroy', $program->id) }}" method="POST" onsubmit="return confirm('Hapus program {{ addslashes($program->nama) }} beserta gambarnya?');">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] rounded-lg text-xs font-semibold text-red-300 hover:text-white bg-red-950/40 hover:bg-red-800 border border-red-900/60 transition-colors">
+                  Hapus
+                </button>
+              </form>
+            </div>
+          </article>
+        @endforeach
+      </div>
+
+      <!-- Desktop table layout -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-surface-container/60 border-b border-outline-variant/30 text-xs font-semibold text-outline">
+              <th scope="col" class="py-3.5 px-5 w-14 text-center">No</th>
+              <th scope="col" class="py-3.5 px-5 w-36">Gambar</th>
+              <th scope="col" class="py-3.5 px-5 w-1/4">Nama Program</th>
+              <th scope="col" class="py-3.5 px-5">Deskripsi Layanan</th>
+              <th scope="col" class="py-3.5 px-5 w-56 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-outline-variant/20">
+            @foreach($programs as $index => $program)
+              <tr class="hover:bg-surface-high/35 transition-colors">
+                <td class="py-4 px-5 text-center font-mono text-xs text-primary font-semibold align-middle">
+                  {{ str_pad($index + 1, 2, '0', STR_PAD_LEFT) }}
+                </td>
+
+                <td class="py-4 px-5 align-middle">
+                  <a href="{{ route('programs.show', $program->id) }}" class="block w-28 h-[76px] rounded-lg overflow-hidden border border-outline-variant/40 bg-surface-container">
+                    @if($program->image)
+                      <img
+                        src="{{ asset('storage/' . $program->image) }}"
+                        alt="{{ $program->nama }}"
+                        width="112"
+                        height="76"
+                        class="w-full h-full object-cover">
+                    @else
+                      <div class="w-full h-full flex flex-col items-center justify-center text-[11px] text-outline px-2 text-center">
+                        <span>Belum ada</span>
+                        <span>gambar</span>
+                      </div>
+                    @endif
+                  </a>
+                </td>
+
+                <td class="py-4 px-5 align-middle">
+                  <a href="{{ route('programs.show', $program->id) }}" class="font-serif-luxury text-base text-on-surface hover:text-primary font-medium transition-colors block">
+                    {{ $program->nama }}
+                  </a>
+                  <div class="text-[11px] font-mono text-outline mt-1">
+                    ID #{{ $program->id }} &bull; {{ $program->created_at ? $program->created_at->format('d M Y') : 'Aktif' }}
+                  </div>
+                  @if($program->image)
+                    <div class="text-[11px] font-mono text-primary/80 truncate max-w-[220px] mt-0.5" title="{{ $program->image }}">
+                      {{ $program->image }}
+                    </div>
+                  @endif
+                </td>
+
+                <td class="py-4 px-5 text-on-surface-variant text-xs leading-relaxed align-middle">
+                  {{ $program->deskripsi }}
+                </td>
+
+                <td class="py-4 px-5 text-center align-middle">
+                  <div class="flex items-center justify-center gap-2">
+                    <a href="{{ route('programs.show', $program->id) }}"
+                       class="inline-flex items-center justify-center px-3 py-2 min-h-[44px] rounded-lg text-xs font-semibold text-on-surface bg-surface-container hover:bg-surface-high border border-outline-variant/40 transition-colors">
+                      Detail
+                    </a>
+                    <a href="{{ route('programs.edit', $program->id) }}"
+                       class="inline-flex items-center justify-center px-3 py-2 min-h-[44px] rounded-lg text-xs font-semibold text-primary hover:text-black bg-primary/10 hover:bg-primary border border-primary/35 transition-colors">
+                      Edit
+                    </a>
+                    <form action="{{ route('programs.destroy', $program->id) }}" method="POST" onsubmit="return confirm('Hapus program {{ addslashes($program->nama) }} beserta file gambarnya?');">
+                      @csrf
+                      @method('DELETE')
+                      <button type="submit"
+                              class="inline-flex items-center justify-center px-3 py-2 min-h-[44px] rounded-lg text-xs font-semibold text-red-300 hover:text-white bg-red-950/40 hover:bg-red-800 border border-red-900/60 transition-colors">
+                        Hapus
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    @endif
+  </section>
+
+  <section id="api-section" class="bg-surface rounded-2xl border border-outline-variant/30 overflow-hidden">
+    <div class="px-5 sm:px-6 py-4 border-b border-outline-variant/25 bg-surface-low flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div>
+        <h2 class="font-serif-luxury text-xl text-on-surface font-medium">RESTful Program API (Terproteksi JWT)</h2>
+        <p class="text-xs text-outline mt-0.5">Endpoint pada <code class="text-primary font-mono">routes/api.php</code> mengembalikan field <code class="text-on-surface-variant font-mono">image</code> dan <code class="text-on-surface-variant font-mono">image_url</code>.</p>
+      </div>
+      <button
+        type="button"
         onclick="testLiveApi()"
-        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider text-black bg-sky-400 hover:bg-sky-300 shadow-sm transition">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-        </svg>
-        <span>Uji Live GET /api/programs</span>
+        class="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-lg text-xs font-bold text-black bg-primary hover:bg-primary-container transition-colors">
+        <span>Cek Respons GET /api/programs</span>
       </button>
     </div>
 
-    <!-- Endpoint Catalog -->
-    <div class="p-6 space-y-4">
+    <div class="p-5 sm:p-6 space-y-4">
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs font-mono">
-        
-        <div class="p-3.5 rounded-xl bg-surface-container/60 border border-outline-variant/30 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">GET</span>
-            <span class="text-on-surface">/api/programs</span>
+        <div class="p-3.5 rounded-xl bg-surface-container border border-outline-variant/30 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded bg-emerald-900/60 text-emerald-300 font-bold">GET</span>
+            <span class="text-on-surface truncate">/api/programs</span>
           </div>
-          <span class="text-[10px] text-outline font-sans">Semua Data (200)</span>
+          <span class="text-[11px] text-outline font-sans">200 / 401</span>
         </div>
 
-        <div class="p-3.5 rounded-xl bg-surface-container/60 border border-outline-variant/30 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 font-bold">POST</span>
-            <span class="text-on-surface">/api/programs</span>
+        <div class="p-3.5 rounded-xl bg-surface-container border border-outline-variant/30 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded bg-sky-900/60 text-sky-300 font-bold">POST</span>
+            <span class="text-on-surface truncate">/api/programs</span>
           </div>
-          <span class="text-[10px] text-outline font-sans">Tambah (201/422)</span>
+          <span class="text-[11px] text-outline font-sans">201 / 422</span>
         </div>
 
-        <div class="p-3.5 rounded-xl bg-surface-container/60 border border-outline-variant/30 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">GET</span>
-            <span class="text-on-surface">/api/programs/{id}</span>
+        <div class="p-3.5 rounded-xl bg-surface-container border border-outline-variant/30 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded bg-emerald-900/60 text-emerald-300 font-bold">GET</span>
+            <span class="text-on-surface truncate">/api/programs/{id}</span>
           </div>
-          <span class="text-[10px] text-outline font-sans">Detail (200/404)</span>
+          <span class="text-[11px] text-outline font-sans">200 / 404</span>
         </div>
 
-        <div class="p-3.5 rounded-xl bg-surface-container/60 border border-outline-variant/30 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 font-bold">PUT</span>
-            <span class="text-on-surface">/api/programs/{id}</span>
+        <div class="p-3.5 rounded-xl bg-surface-container border border-outline-variant/30 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded bg-amber-900/60 text-amber-300 font-bold">PUT</span>
+            <span class="text-on-surface truncate">/api/programs/{id}</span>
           </div>
-          <span class="text-[10px] text-outline font-sans">Update (200/422)</span>
+          <span class="text-[11px] text-outline font-sans">200 / 422</span>
         </div>
 
-        <div class="p-3.5 rounded-xl bg-surface-container/60 border border-outline-variant/30 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 font-bold">DELETE</span>
-            <span class="text-on-surface">/api/programs/{id}</span>
+        <div class="p-3.5 rounded-xl bg-surface-container border border-outline-variant/30 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded bg-red-900/60 text-red-300 font-bold">DELETE</span>
+            <span class="text-on-surface truncate">/api/programs/{id}</span>
           </div>
-          <span class="text-[10px] text-outline font-sans">Hapus (200/404)</span>
+          <span class="text-[11px] text-outline font-sans">200 / 404</span>
         </div>
 
-        <div class="p-3.5 rounded-xl bg-surface-container/60 border border-outline-variant/30 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-400 font-bold">TEST</span>
-            <a href="{{ url('/uji-eloquent') }}" target="_blank" class="text-primary hover:underline">/uji-eloquent</a>
+        <div class="p-3.5 rounded-xl bg-surface-container border border-outline-variant/30 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded bg-primary/20 text-primary font-bold">POST</span>
+            <span class="text-on-surface truncate">/api/login</span>
           </div>
-          <span class="text-[10px] text-outline font-sans">JSON Telemetri</span>
+          <span class="text-[11px] text-outline font-sans">JWT Token</span>
         </div>
-
       </div>
 
-      <!-- Live JSON Result Viewer -->
       <div id="live-api-box" class="hidden mt-4 p-4 rounded-xl bg-surface-low border border-outline-variant/40">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-mono text-primary font-bold">HASIL RESPON JSON DARI SERVER:</span>
-          <span id="api-status-badge" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-900/60 text-emerald-400">200 OK</span>
+          <span class="text-xs font-mono text-primary font-semibold">Respons JSON dari server</span>
+          <span id="api-status-badge" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-surface-container text-on-surface">Menunggu</span>
         </div>
-        <pre id="api-response-content" class="text-xs font-mono text-emerald-300 overflow-x-auto p-3 rounded-lg bg-black/60 max-h-60"></pre>
+        <pre id="api-response-content" class="text-xs font-mono text-on-surface-variant overflow-x-auto p-3 rounded-lg bg-black/60 max-h-60"></pre>
       </div>
     </div>
-  </div>
+  </section>
 
 </div>
 
-<!-- MODAL QUICK ADD PROGRAM -->
-<div id="create-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden flex items-center justify-center p-4">
-  <div class="bg-surface rounded-2xl border border-outline-variant/40 shadow-[0_20px_60px_rgba(0,0,0,0.8)] w-full max-w-lg overflow-hidden animate-fade-in">
-    <div class="px-6 py-5 border-b border-outline-variant/20 flex items-center justify-between bg-surface-low">
-      <div class="flex items-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_#f2ca50]"></span>
-        <h3 class="font-serif-luxury text-xl font-medium text-on-surface tracking-wide">Inisiasi Program Ekspedisi Baru</h3>
-      </div>
-      <button type="button" onclick="closeCreateModal()" class="text-outline hover:text-on-surface font-bold text-xl leading-none">&times;</button>
+<div id="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-modal-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
+  <div class="bg-surface rounded-2xl border border-outline-variant/40 shadow-2xl w-full max-w-lg overflow-hidden my-auto">
+    <div class="px-6 py-4 border-b border-outline-variant/25 flex items-center justify-between bg-surface-low">
+      <h3 id="create-modal-title" class="font-serif-luxury text-xl font-medium text-on-surface">
+        Tambah Program Ekspedisi Baru
+      </h3>
+      <button type="button" onclick="closeCreateModal()" aria-label="Tutup dialog" class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-outline hover:text-on-surface font-bold text-2xl leading-none rounded-lg">&times;</button>
     </div>
 
-    <form action="{{ route('programs.store') }}" method="POST" class="p-6 space-y-5" novalidate>
+    <form action="{{ route('programs.store') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-5" novalidate>
       @csrf
+      <input type="hidden" name="from_modal" value="1">
 
       <div>
-        <div class="flex items-center justify-between mb-2">
-          <label for="modal-nama" class="block text-xs font-bold text-outline uppercase tracking-widest">
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="modal-nama" class="block text-xs font-semibold text-on-surface-variant">
             Nama Program Ekspedisi <span class="text-primary">*</span>
           </label>
-          <span class="text-[10px] font-mono text-outline/70">Maks. 100 karakter</span>
+          <span class="text-[11px] font-mono text-outline">Maks. 100 karakter</span>
         </div>
-        <input 
-          type="text" 
-          id="modal-nama" 
-          name="nama" 
-          required 
+        <input
+          type="text"
+          id="modal-nama"
+          name="nama"
+          required
           maxlength="120"
-          placeholder="Contoh: Swiss Alpine Winter Sanctuary & Heli-Chalet"
-          class="w-full px-4 py-3 text-sm bg-surface-container border border-outline-variant/40 rounded-xl text-on-surface placeholder:text-outline/50 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/40 transition-all"
-        />
+          value="{{ old('from_modal') ? old('nama') : '' }}"
+          placeholder="Contoh: Swiss Alpine Winter Sanctuary"
+          class="w-full px-4 py-3 text-sm bg-surface-container border {{ $errors->has('nama') ? 'border-red-500' : 'border-outline-variant/40' }} rounded-xl text-on-surface placeholder:text-outline/60 focus:border-primary transition-colors">
+        @error('nama')
+          <p class="text-xs text-red-300 mt-1.5">{{ $message }}</p>
+        @enderror
       </div>
 
       <div>
-        <label for="modal-deskripsi" class="block text-xs font-bold text-outline uppercase tracking-widest mb-2">
+        <label for="modal-deskripsi" class="block text-xs font-semibold text-on-surface-variant mb-1.5">
           Deskripsi Layanan Concierge <span class="text-primary">*</span>
         </label>
-        <textarea 
-          id="modal-deskripsi" 
-          name="deskripsi" 
-          rows="4" 
-          required 
-          placeholder="Rincian privasi perjalanan, transfer privat, staf concierge, akomodasi, dsb..."
-          class="w-full px-4 py-3 text-sm bg-surface-container border border-outline-variant/40 rounded-xl text-on-surface placeholder:text-outline/50 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/40 transition-all leading-relaxed"
-        ></textarea>
+        <textarea
+          id="modal-deskripsi"
+          name="deskripsi"
+          rows="3"
+          required
+          placeholder="Rincian perjalanan, transfer privat, akomodasi, dan staf concierge..."
+          class="w-full px-4 py-3 text-sm bg-surface-container border {{ $errors->has('deskripsi') ? 'border-red-500' : 'border-outline-variant/40' }} rounded-xl text-on-surface placeholder:text-outline/60 focus:border-primary transition-colors leading-relaxed">{{ old('from_modal') ? old('deskripsi') : '' }}</textarea>
+        @error('deskripsi')
+          <p class="text-xs text-red-300 mt-1.5">{{ $message }}</p>
+        @enderror
       </div>
 
-      <div class="pt-4 border-t border-outline-variant/20 flex items-center justify-end gap-3">
-        <button 
-          type="button" 
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="modal-image" class="block text-xs font-semibold text-on-surface-variant">
+            Gambar Program <span class="text-primary">*</span>
+          </label>
+          <span class="text-[11px] font-mono text-outline">JPG, PNG, WEBP &bull; Maks. 2048 KB</span>
+        </div>
+        <input
+          type="file"
+          id="modal-image"
+          name="image"
+          accept="image/*"
+          onchange="previewFileInput(this, 'modal-image-preview', 'modal-image-meta')"
+          class="w-full text-xs text-on-surface-variant bg-surface-container border {{ $errors->has('image') ? 'border-red-500' : 'border-outline-variant/40' }} rounded-xl p-2.5 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-primary file:text-black hover:file:bg-primary-container transition-colors">
+        <p id="modal-image-meta" class="text-[11px] text-outline mt-1.5 hidden"></p>
+        <div id="modal-image-preview" class="hidden mt-3 rounded-xl overflow-hidden border border-outline-variant/40 bg-surface-low">
+          <img src="" alt="Pratinjau gambar program" width="440" height="220" class="w-full h-40 object-cover">
+        </div>
+        @error('image')
+          <p class="text-xs text-red-300 mt-1.5">{{ $message }}</p>
+        @enderror
+      </div>
+
+      <div class="pt-4 border-t border-outline-variant/25 flex items-center justify-end gap-3">
+        <button
+          type="button"
           onclick="closeCreateModal()"
-          class="px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-outline hover:text-on-surface transition">
+          class="px-4 py-2.5 min-h-[44px] rounded-lg text-xs font-semibold text-outline hover:text-on-surface transition-colors">
           Batal
         </button>
-        <button 
-          type="submit" 
-          class="px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-black bg-gradient-to-r from-primary to-primary-container hover:from-amber-400 hover:to-primary shadow-[0_0_20px_rgba(242,202,80,0.2)] transition-all">
-          Simpan Program
+        <button
+          type="submit"
+          class="px-5 py-2.5 min-h-[44px] rounded-lg text-xs font-bold text-black bg-primary hover:bg-primary-container transition-colors">
+          Simpan Program & Unggah
         </button>
       </div>
     </form>
   </div>
 </div>
-
 @endsection
 
 @push('scripts')
@@ -334,39 +422,82 @@
     }
   }
 
-  window.addEventListener('click', function(e) {
+  window.addEventListener('click', function (e) {
     const modal = document.getElementById('create-modal');
     if (e.target === modal) {
       closeCreateModal();
     }
   });
 
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      closeCreateModal();
+    }
+  });
+
+  function previewFileInput(input, previewId, metaId) {
+    const previewBox = document.getElementById(previewId);
+    const metaEl = document.getElementById(metaId);
+    if (!previewBox || !metaEl) return;
+
+    const file = input.files && input.files[0];
+    if (!file) {
+      previewBox.classList.add('hidden');
+      metaEl.classList.add('hidden');
+      return;
+    }
+
+    const sizeKb = Math.round(file.size / 1024);
+    const isTooLarge = sizeKb > 2048;
+    const isImage = file.type.startsWith('image/');
+
+    metaEl.classList.remove('hidden');
+    metaEl.className = 'text-[11px] mt-1.5 font-mono ' + (isTooLarge || !isImage ? 'text-red-300' : 'text-primary');
+    metaEl.textContent = `${file.name} (${sizeKb} KB)` + (isTooLarge ? ' - melebihi batas 2048 KB' : (!isImage ? ' - bukan file gambar' : ''));
+
+    if (isImage) {
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = previewBox.querySelector('img');
+        if (img && ev.target?.result) {
+          img.src = ev.target.result;
+          previewBox.classList.remove('hidden');
+        }
+      };
+      reader.readAsDataURL(file);
+    } else {
+      previewBox.classList.add('hidden');
+    }
+  }
+
   async function testLiveApi() {
     const box = document.getElementById('live-api-box');
     const content = document.getElementById('api-response-content');
     const badge = document.getElementById('api-status-badge');
-    if (!box || !content) return;
+    if (!box || !content || !badge) return;
 
     box.classList.remove('hidden');
-    content.textContent = 'Memuat data dari /api/programs...';
+    content.textContent = 'Memuat respons dari /api/programs...';
 
     try {
       const res = await fetch('/api/programs', {
         headers: { 'Accept': 'application/json' }
       });
       badge.textContent = `${res.status} ${res.statusText}`;
-      if (res.ok) {
-        badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-900/60 text-emerald-400';
-      } else {
-        badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-red-900/60 text-red-400';
-      }
+      badge.className = res.ok
+        ? 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-900/60 text-emerald-300'
+        : 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-red-900/60 text-red-300';
       const data = await res.json();
       content.textContent = JSON.stringify(data, null, 2);
     } catch (err) {
       badge.textContent = 'Error';
-      badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-red-900/60 text-red-400';
+      badge.className = 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-red-900/60 text-red-300';
       content.textContent = 'Gagal menghubungi /api/programs: ' + err.message;
     }
   }
+
+  @if($errors->any() && old('from_modal'))
+    openCreateModal();
+  @endif
 </script>
 @endpush
