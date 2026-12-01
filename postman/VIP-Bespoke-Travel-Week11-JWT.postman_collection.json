@@ -1,0 +1,333 @@
+{
+  "info": {
+    "name": "VIP Bespoke Travel - Week 11 JWT Authentication API",
+    "description": "Koleksi pengujian Postman/Insomnia untuk Week 11 (Task 01: JWT Login, Task 02: Protected Program API, Task 03: Test JWT Authentication) oleh Bagas Dewantara.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "jwt_token",
+      "value": ""
+    },
+    {
+      "key": "program_id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Task 01: JWT Login",
+      "item": [
+        {
+          "name": "01a. POST /api/login (Valid Credentials -> 200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('JWT access_token returned', function () {",
+                  "    pm.expect(jsonData.access_token).to.be.a('string');",
+                  "    pm.expect(jsonData.token_type).to.eql('bearer');",
+                  "});",
+                  "if (jsonData.access_token) {",
+                  "    pm.collectionVariables.set('jwt_token', jsonData.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"vip@bespoketravel.com\",\n  \"password\": \"bespoke2026\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "login"]
+            }
+          }
+        },
+        {
+          "name": "01b. POST /api/login (Wrong Password -> 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"vip@bespoketravel.com\",\n  \"password\": \"salah123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "login"]
+            }
+          }
+        },
+        {
+          "name": "01c. POST /api/login (User Not Found -> 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"unknown@bespoketravel.com\",\n  \"password\": \"bespoke2026\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "login"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Task 02 & 03: Protected API (Valid Bearer Token)",
+      "item": [
+        {
+          "name": "02a. GET /api/me (Valid Token -> 200 OK)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jwt_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/me",
+              "host": ["{{base_url}}"],
+              "path": ["api", "me"]
+            }
+          }
+        },
+        {
+          "name": "02b. GET /api/programs (Valid Token -> 200 OK)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jwt_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/programs",
+              "host": ["{{base_url}}"],
+              "path": ["api", "programs"]
+            }
+          }
+        },
+        {
+          "name": "02c. POST /api/programs (Valid Token -> 201 Created)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jwt_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"St. Moritz Heli-Skiing & Private Chalet\",\n  \"deskripsi\": \"Ekspedisi ski privat di puncak Alpen Swiss dengan akses helikopter pribadi.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/programs",
+              "host": ["{{base_url}}"],
+              "path": ["api", "programs"]
+            }
+          }
+        },
+        {
+          "name": "02d. PUT /api/programs/{id} (Valid Token -> 200 OK)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jwt_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Alpine Swiss Sanctuary (Premier Edition)\",\n  \"deskripsi\": \"Pembaruan paket chalet privat Zermatt dengan sommelier dan jet transfer.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/programs/{{program_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "programs", "{{program_id}}"]
+            }
+          }
+        },
+        {
+          "name": "02e. DELETE /api/programs/{id} (Valid Token -> 200 OK)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jwt_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/programs/{{program_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "programs", "{{program_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Task 03: Negative Tests (No Token & Invalid Token)",
+      "item": [
+        {
+          "name": "03a. GET /api/programs (Remove Token -> 401 Unauthorized)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/programs",
+              "host": ["{{base_url}}"],
+              "path": ["api", "programs"]
+            }
+          }
+        },
+        {
+          "name": "03b. GET /api/programs (Invalid Token -> 401 Token invalid)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "invalidtoken",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/programs",
+              "host": ["{{base_url}}"],
+              "path": ["api", "programs"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+

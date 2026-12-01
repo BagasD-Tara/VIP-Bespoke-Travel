@@ -2,11 +2,20 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
 use App\Models\Program;
+use Database\Seeders\ProgramSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class ProgramCrudTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(ProgramSeeder::class);
+    }
     /**
      * Test: READ - Menampilkan daftar program ekspedisi pada route '/' dan '/programs'
      */

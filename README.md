@@ -14,6 +14,7 @@ Repositori resmi kolaborasi pengembangan platform **VIP Bespoke Travel & Luxury 
     - **Week 6 (Pertemuan 6):** Perancangan modul **Pemrograman Berorientasi Objek / OOP** (`BespokeConcierge.php`), landing page dinamis dan interaktif (**Black Gold Luxury**) (`latihan1.html`, `latihan1.php`) dengan hero banner full-width, kapsul pencarian melayang, 3 kartu showcase, dan modal VIP Portal terintegrasi.
 - **Bagas Dewantara (NIM: 202410370110441)**
   - **Fokus Kontribusi:**
+    - **Week 11 (Pertemuan 11):** Implementasi autentikasi **JWT (JSON Web Token — HS256 / RFC 7519)** pada Laravel 10 (`JwtService`, `config/jwt.php`, `UserSeeder`), pembuatan endpoint **JWT Login API** (`POST /api/login`, `GET /api/me`) melalui `AuthController`, proteksi seluruh **RESTful Program API** (`/api/programs`) menggunakan **`JwtMiddleware`** (`jwt.auth`) dengan respon `401 Unauthorized` / `401 Token invalid`, penyusunan koleksi uji **Postman/Insomnia** (`postman/VIP-Bespoke-Travel-Week11-JWT.postman_collection.json`), serta 11 skenario automated feature testing (`JwtAuthTest.php`) dan integrasi autentikasi Bearer Token pada `ProgramApiTest.php`.
     - **Pertemuan 3 (Week 3):** Implementasi Client-Side DOM Selection & Manipulation (**Task 01 — Select & Change**), penanganan ragam user event interaktif (**Task 02 — Handle User Event**), dan penyusunan alur interaksi terpadu end-to-end (**Task 03 — Build One Complete Interaction**) pada modal booking demo dan modal request perjalanan.
     - **Pertemuan 4 (Week 4):** Implementasi konektivitas REST API asinkronus via Fetch API (**Task 01: Connect to API**), pengolahan data serialisasi JSON, dan penyajian data API secara dinamis (**Task 02: Display API Data**) dengan manajemen state lengkap (*Loading, Success, Error State*).
     - **Week 5 / Base Framework:** Perancangan arsitektur backend Express.js (`server.js`), sistem autentikasi JWT & hash password Bcrypt (`users.json`, `hash-password.js`), frontend CSR berbasis TypeScript (`src/dashboard.ts`, `src/types.ts`), formulir pengajuan perjalanan baru, serta implementasi dasar SSR PHP (`public/dashboard.php`, `public/data-processor.php`).
@@ -507,18 +508,154 @@ flowchart TD
 
 ---
 
+### 🔐 9. Pertemuan 11: JWT Authentication & Protected Program API (Week 11 — Bagas Dewantara)
+
+Pengamanan penuh RESTful Program API Laravel (dari Week 10) menggunakan **JSON Web Token (JWT — algoritma HS256 sesuai standar RFC 7519)** dan **Bearer Token Middleware** dalam konteks platform **VIP Bespoke Travel**, sehingga hanya klien dan concierge terautentikasi yang dapat mengakses maupun memodifikasi katalog program ekspedisi (`/api/programs`).
+
+#### 🔹 Task 01 — Implement JWT Login
+*Tujuan: Menyediakan endpoint `POST /api/login` untuk memverifikasi kredensial akun VIP Bespoke Travel dan menerbitkan token JWT bertipe `bearer`.*
+
+```mermaid
+flowchart LR
+    A["LOGIN<br/>POST /api/login<br/>(email & password)"] --> B["VERIFY USER<br/>(Validasi & Hash::check DB)"]
+    B --> C["JWT SERVICE (HS256)<br/>(Generate eyJhbGci...)"]
+    C --> D["JSON RESPONSE 200 OK<br/>(access_token & token_type: bearer)"]
+```
+
+- **Komponen yang Dibangun:**
+  - `config/jwt.php`: Konfigurasi terpusat `JWT_SECRET`, algoritma `HS256`, dan masa berlaku token (`JWT_TTL`, default `7200` detik / 2 jam).
+  - `app/Services/JwtService.php` & `app/Services/JwtException.php`: Layanan penerbitan (`generateToken`) dan verifikasi kriptografis timing-safe (`verifyToken` via `hash_hmac` + `hash_equals`) untuk JWT 3-segmen (`header.payload.signature`).
+  - `app/Http/Controllers/AuthController.php`: Menangani `POST /api/login` (verifikasi user & password Bcrypt) dan `GET /api/me` (profil user terautentikasi).
+  - `database/seeders/UserSeeder.php` (didaftarkan di `DatabaseSeeder.php`): Menyediakan akun siap pakai untuk pengujian API (`vip@bespoketravel.com`, `concierge@bespoketravel.com`, dan `dahlah@contoh.com`).
+- **Kontrak Endpoint `POST /api/login`:**
+  - **Request JSON:**
+    ```json
+    {
+      "email": "vip@bespoketravel.com",
+      "password": "bespoke2026"
+    }
+    ```
+  - **Response JSON (`200 OK`):**
+    ```json
+    {
+      "status": "success",
+      "message": "Login berhasil. JWT Bearer token diterbitkan.",
+      "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+      "token_type": "bearer",
+      "expires_in": 7200,
+      "user": {
+        "id": 1,
+        "name": "Alexander Dubois",
+        "email": "vip@bespoketravel.com"
+      }
+    }
+    ```
+- **Skenario Pengujian Login (Task 01):**
+  - [x] **Email benar & Password benar** &rarr; `200 OK`, mengembalikan `access_token` JWT 3-segmen dan `token_type: "bearer"`.
+  - [x] **Password salah** &rarr; `401 Unauthorized` (`{"status": "error", "message": "Password salah."}`).
+  - [x] **User tidak ditemukan** &rarr; `401 Unauthorized` (`{"status": "error", "message": "User tidak ditemukan."}`).
+  - [x] **Input kosong / email invalid** &rarr; `422 Unprocessable Entity`.
+
+---
+
+#### 🔹 Task 02 — Protect Program API
+*Tujuan: Melindungi seluruh endpoint Program API (Week 10) menggunakan JWT Middleware agar request tanpa token atau dengan token tidak valid otomatis ditolak dengan status `401 Unauthorized`.*
+
+```mermaid
+flowchart TD
+    REQ["REQUEST<br/>GET / POST / PUT / DELETE<br/>/api/programs"] --> MW["JWT MIDDLEWARE<br/>(app/Http/Middleware/JwtMiddleware.php)"]
+    MW --> CHK{"TOKEN VALID?"}
+    CHK -->|YES| API["API CONTROLLER<br/>ProgramController (/api/programs)"]
+    CHK -->|NO - Tanpa Token| E1["401 UNAUTHORIZED<br/>{ message: 'Unauthorized' }"]
+    CHK -->|NO - Token Invalid / Expired| E2["401 UNAUTHORIZED<br/>{ message: 'Token invalid' / 'Token expired' }"]
+```
+
+- **Implementasi Middleware & Routing:**
+  - `app/Http/Middleware/JwtMiddleware.php`: Mengekstrak header `Authorization: Bearer <token>`, memverifikasi tanda tangan & masa berlaku JWT melalui `JwtService`, memastikan pengguna masih eksis di database, lalu mengikat instance `User` ke `Auth::setUser()` dan `$request->user()`.
+  - `app/Http/Kernel.php`: Mendaftarkan alias middleware `'jwt.auth' => \App\Http\Middleware\JwtMiddleware::class`.
+  - `routes/api.php`: Mengelompokkan `Route::apiResource('programs', ProgramController::class)` dan `GET /api/me` di dalam `Route::middleware('jwt.auth')->group(...)`.
+- **Target Proteksi Endpoint:**
+  - `GET /api/programs`, `POST /api/programs`, `GET /api/programs/{id}`, `PUT /api/programs/{id}`, `DELETE /api/programs/{id}`, dan `GET /api/me`:
+    - **Tanpa token** &rarr; Ditolak (`401 Unauthorized`, `{"status": "error", "message": "Unauthorized"}`).
+    - **Token invalid / signature dimodifikasi** &rarr; Ditolak (`401 Unauthorized`, `{"status": "error", "message": "Token invalid"}`).
+    - **Token expired** &rarr; Ditolak (`401 Unauthorized`, `{"status": "error", "message": "Token expired"}`).
+    - **Token valid (`Authorization: Bearer <token>`)** &rarr; Diterima dan diteruskan ke `ProgramController`.
+
+---
+
+#### 🔹 Task 03 — Test JWT Authentication (Postman / Insomnia & PHPUnit)
+*Tujuan: Menguji seluruh alur autentikasi JWT 5 langkah secara menyeluruh baik melalui Postman/Insomnia maupun pengujian otomatis PHPUnit.*
+
+```mermaid
+flowchart LR
+    S1["01. LOGIN<br/>POST /api/login<br/>(200 OK)"] --> S2["02. COPY TOKEN<br/>Bearer Token<br/>eyJhbGci..."]
+    S2 --> S3["03. GET /api/programs<br/>Header: Bearer valid<br/>(200 OK)"]
+    S3 --> S4["04. REMOVE TOKEN<br/>Tanpa Authorization<br/>(401 Unauthorized)"]
+    S4 --> S5["05. INVALID TOKEN<br/>Bearer invalidtoken<br/>(401 Token invalid)"]
+```
+
+- **Koleksi Postman / Insomnia:**
+  - File siap impor: `postman/VIP-Bespoke-Travel-Week11-JWT.postman_collection.json`
+  - Dilengkapi *test script* otomatis yang menyimpan `access_token` ke variabel koleksi `{{jwt_token}}` saat login berhasil, serta seluruh request positif & negatif (CRUD terproteksi, tanpa token, dan token invalid).
+- **Automated Feature Testing (PHPUnit):**
+  - `tests/Feature/JwtAuthTest.php` (**11 Passed, 62 Assertions**):
+    1. `test_login_with_valid_credentials_returns_jwt_token`
+    2. `test_login_with_wrong_password_returns_401`
+    3. `test_login_with_unknown_user_returns_401`
+    4. `test_login_validation_fails_returns_422`
+    5. `test_get_programs_without_token_returns_401_unauthorized`
+    6. `test_get_programs_with_invalid_token_returns_401_token_invalid`
+    7. `test_get_programs_with_tampered_jwt_signature_returns_401`
+    8. `test_get_programs_with_expired_jwt_returns_401`
+    9. `test_all_program_endpoints_reject_requests_without_token`
+    10. `test_all_program_endpoints_reject_requests_with_invalid_token`
+    11. `test_end_to_end_task_03_jwt_authentication_flow`
+  - `tests/Feature/ProgramApiTest.php` (**10 Passed, 56 Assertions**): Diperbarui agar seluruh 10 pengujian CRUD REST API login terlebih dahulu ke `POST /api/login` dan mengirimkan header `Authorization: Bearer <token>`.
+  - **Total Keseluruhan Test Suite (`php artisan test`):** **29 Passed (137 Assertions)** menggunakan database testing SQLite in-memory (`phpunit.xml`).
+
+#### ✅ Completion Checklist (Week 11 — Bagas Dewantara)
+- **Authentication:**
+  - [x] Login API dibuat (`POST /api/login`)
+  - [x] Credential diverifikasi (email & Bcrypt password)
+  - [x] JWT berhasil dibuat (`JwtService` HS256)
+  - [x] JWT dikembalikan (`access_token`, `token_type: "bearer"`)
+- **JWT:**
+  - [x] Token dapat digunakan untuk autentikasi API
+  - [x] Bearer token digunakan pada header `Authorization`
+  - [x] Token dikirim pada setiap request terproteksi
+- **Middleware:**
+  - [x] Protected route diterapkan pada `/api/programs` & `/api/me`
+  - [x] JWT middleware (`JwtMiddleware` / `jwt.auth`) terdaftar di `Kernel.php`
+  - [x] Token valid diterima (`200 OK` / `201 Created`)
+  - [x] Token invalid ditolak (`401 Unauthorized` — `Token invalid`)
+  - [x] Request tanpa token ditolak (`401 Unauthorized` — `Unauthorized`)
+- **API Testing:**
+  - [x] Login berhasil diuji (valid, password salah, user tidak ditemukan, validasi 422)
+  - [x] Protected API berhasil diuji (`GET`, `POST`, `PUT`, `DELETE` `/api/programs` & `GET /api/me`)
+  - [x] No token diuji (`401 Unauthorized`)
+  - [x] Invalid token diuji (`401 Token invalid` & expired `401 Token expired`)
+  - [x] Response status & struktur JSON diperiksa (29 Passed, 137 Assertions)
+
+---
+
 ## 📂 Struktur Direktori Proyek
 
 ```plaintext
 VIP-BESPOKE-TRAVEL/
-├── app/                      # [Week 9 - Laravel] Inti Logika Aplikasi Laravel
-│   ├── Http/Controllers/     # Controller Laravel (ProgramController.php)
-│   └── Models/               # Model Eloquent (Program.php, User.php)
+├── app/                      # [Week 9 - 11 Laravel] Inti Logika Aplikasi Laravel
+│   ├── Http/
+│   │   ├── Controllers/      # Controller Laravel (ProgramController.php, AuthController.php)
+│   │   ├── Middleware/       # Middleware Laravel (JwtMiddleware.php [Week 11 - Bagas])
+│   │   └── Kernel.php        # Registrasi alias middleware 'jwt.auth'
+│   ├── Models/               # Model Eloquent (Program.php, User.php)
+│   └── Services/             # [Week 11 - Bagas] JwtService.php & JwtException.php (HS256)
 ├── bootstrap/                # [Laravel] Inisialisasi framework & cache
-├── config/                   # [Laravel] Konfigurasi database, app, session, dll.
-├── database/                 # [Week 9 - Laravel] Database Migrations & Seeders
-│   ├── migrations/           # File migrasi (create_programs_table.php)
-│   └── seeders/              # Seeder data program (ProgramSeeder.php)
+├── config/                   # [Laravel] Konfigurasi database, app, session, jwt.php [Week 11]
+├── database/                 # [Week 9 & 11 - Laravel] Database Migrations & Seeders
+│   ├── migrations/           # File migrasi (create_users_table.php, create_programs_table.php)
+│   └── seeders/              # Seeder data (UserSeeder.php [Week 11], ProgramSeeder.php)
+├── postman/                  # [Week 11 - Bagas] Koleksi uji Postman/Insomnia JWT Auth
+│   └── VIP-Bespoke-Travel-Week11-JWT.postman_collection.json
 ├── resources/                # [Week 9 - Laravel] Blade Template Views
 │   └── views/
 │       ├── layouts/app.blade.php      # Layout dasar, navbar, & flash message
@@ -526,13 +663,14 @@ VIP-BESPOKE-TRAVEL/
 │           ├── index.blade.php        # Tampilan tabel VIP Bespoke Programs + Modal Quick Add
 │           ├── create.blade.php       # Form tambah program mandiri
 │           └── edit.blade.php         # Form edit program terisi data eksisting
-├── routes/                   # [Week 9 & 10] Definisi Routing Web & API
+├── routes/                   # [Week 9, 10, & 11] Definisi Routing Web & API
 │   ├── web.php               # Resource routes CRUD programs & endpoint uji-eloquent
-│   └── api.php               # RESTful API routes (/api/programs)
-├── tests/                    # [Week 9 & 10] Pengujian Otomatis Feature Tests
+│   └── api.php               # JWT Login (/api/login) & Protected Program API (/api/programs)
+├── tests/                    # [Week 9, 10, & 11] Pengujian Otomatis Feature Tests
 │   └── Feature/
 │       ├── ProgramCrudTest.php        # Automated testing 6 skenario Web CRUD
-│       └── ProgramApiTest.php         # Automated testing 10 skenario RESTful API & Validasi
+│       ├── ProgramApiTest.php         # Automated testing 10 skenario RESTful API (JWT Protected)
+│       └── JwtAuthTest.php            # [Week 11 - Bagas] 11 skenario JWT Login & Middleware Auth
 ├── artisan                   # [Laravel] CLI Tool Runner
 ├── assets/                   # [Assets] Foto & Media Resolusi Tinggi Lokal
 │   └── images/               # Koleksi foto koper pesisir, Santorini, Alpen, dan referensi
@@ -621,12 +759,13 @@ Untuk menjalankan backend Express.js dan antarmuka Client-Side Rendering yang di
 
 ---
 
-### 4. Menjalankan Aplikasi Laravel & CRUD Program Management (Week 9) ⭐
-Untuk menjalankan aplikasi Laravel yang mengimplementasikan Migration, Eloquent ORM, dan CRUD Program Management yang dikembangkan oleh **Zaidaan Diandra**:
+### 4. Menjalankan Aplikasi Laravel, CRUD Program, & JWT API (Week 9 - 11) ⭐
+Untuk menjalankan aplikasi Laravel (CRUD Program Management oleh **Zaidaan Diandra** serta JWT Authentication & Protected Program API Week 11 oleh **Bagas Dewantara**):
 
-1. **Pastikan MySQL berjalan (via Laragon / XAMPP):**
+1. **Pastikan MySQL berjalan (via Laragon / XAMPP) & `.env` terkonfigurasi (lihat `.env.example`):**
    - Database: `vip_bespoke` (port 3306, user `root`, password kosong / default Laragon).
-2. **Jalankan Migration & Seeder (jika pertama kali setup):**
+   - Pastikan `APP_KEY` dan `JWT_SECRET` sudah terisi di `.env`.
+2. **Jalankan Migration & Seeder (menjalankan `UserSeeder` & `ProgramSeeder`):**
    ```bash
    php artisan migrate
    php artisan db:seed
@@ -635,22 +774,27 @@ Untuk menjalankan aplikasi Laravel yang mengimplementasikan Migration, Eloquent 
    ```bash
    php artisan serve
    ```
-4. **Akses melalui browser & API Client:**
+4. **Akses melalui browser & API Client (Postman / Insomnia):**
    - 🌟 **Bespoke Programs Ledger (CRUD Week 9 & 10):** [http://localhost:8000/programs](http://localhost:8000/programs) atau [http://localhost:8000](http://localhost:8000)
    - ➕ **Form Tambah Program:** [http://localhost:8000/programs/create](http://localhost:8000/programs/create)
-   - 📡 **RESTful Program API (JSON Week 10 Task 03):** [http://localhost:8000/api/programs](http://localhost:8000/api/programs)
+   - 🔐 **JWT Login Endpoint (Week 11 Task 01):** `POST http://localhost:8000/api/login`
+   - 📡 **Protected Program API (Week 10 & 11 Task 02):** [http://localhost:8000/api/programs](http://localhost:8000/api/programs) *(Wajib header `Authorization: Bearer <token>`)*
+   - 👤 **Authenticated Profile (Week 11):** `GET http://localhost:8000/api/me` *(Wajib Bearer Token)*
    - 📡 **Endpoint Uji Eloquent JSON:** [http://localhost:8000/uji-eloquent](http://localhost:8000/uji-eloquent)
    - 🏛️ **Dashboard Sovereign Reserve (Week 7 MVC):** [http://localhost:8000/dashboard](http://localhost:8000/dashboard)
    - 💎 **Landing Page VIP (Preserved Week 6):** [http://localhost:8000/landing](http://localhost:8000/landing)
 5. **Menjalankan Pengujian Otomatis (Automated Testing PHPUnit):**
    ```bash
-   # Pengujian RESTful API (10 tests, 56 assertions)
+   # Pengujian JWT Login & Protected API Middleware Week 11 (11 tests, 62 assertions)
+   php artisan test tests/Feature/JwtAuthTest.php
+
+   # Pengujian RESTful Program API terproteksi JWT (10 tests, 56 assertions)
    php artisan test tests/Feature/ProgramApiTest.php
 
-   # Pengujian Web CRUD (6 tests, 17 assertions)
+   # Pengujian Web CRUD (6 tests)
    php artisan test tests/Feature/ProgramCrudTest.php
 
-   # Jalankan seluruh test suite (18 tests, 80 assertions)
+   # Jalankan seluruh test suite (29 tests, 137 assertions)
    php artisan test
    ```
 
@@ -658,7 +802,15 @@ Untuk menjalankan aplikasi Laravel yang mengimplementasikan Migration, Eloquent 
 
 ## 🔐 Kredensial Pengujian Akun
 
-Gunakan akun berikut untuk menguji formulir login pada server Node.js:
+### 1. Akun Laravel JWT API (`POST /api/login` — Week 11 `UserSeeder`)
+
+| Nama | Email | Kata Sandi | Peran |
+| :--- | :--- | :--- | :--- |
+| Alexander Dubois | `vip@bespoketravel.com` | `bespoke2026` | Sovereign VIP Client |
+| Lucian Von Bern | `concierge@bespoketravel.com` | `concierge2026` | Private Concierge |
+| Dragon | `dahlah@contoh.com` | `kucing123` | VIP Client (Sinkron Node.js) |
+
+### 2. Akun Server Node.js Express (`POST /api/auth/login` — Week 5)
 
 | Email | Kata Sandi | Peran |
 | :--- | :--- | :--- |
@@ -667,6 +819,20 @@ Gunakan akun berikut untuk menguji formulir login pada server Node.js:
 ---
 
 ## 📡 Daftar Endpoint REST API
+
+### 1. Laravel RESTful API (`http://localhost:8000` — Week 10 & Week 11)
+
+| Method | Endpoint | Proteksi Auth | Deskripsi |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/login` | Publik | Verifikasi kredensial & terbitkan JWT Bearer Token |
+| `GET` | `/api/me` | Wajib JWT Bearer Token (`jwt.auth`) | Mengambil profil pengguna yang sedang login |
+| `GET` | `/api/programs` | Wajib JWT Bearer Token (`jwt.auth`) | Mengambil seluruh daftar program ekspedisi |
+| `POST` | `/api/programs` | Wajib JWT Bearer Token (`jwt.auth`) | Menambahkan program ekspedisi baru |
+| `GET` | `/api/programs/{id}` | Wajib JWT Bearer Token (`jwt.auth`) | Mengambil detail program berdasarkan ID |
+| `PUT` | `/api/programs/{id}` | Wajib JWT Bearer Token (`jwt.auth`) | Memperbarui data program berdasarkan ID |
+| `DELETE` | `/api/programs/{id}` | Wajib JWT Bearer Token (`jwt.auth`) | Menghapus data program berdasarkan ID |
+
+### 2. Express.js REST API (`http://localhost:3000` — Week 5)
 
 | Method | Endpoint | Proteksi Auth | Deskripsi |
 | :--- | :--- | :--- | :--- |
